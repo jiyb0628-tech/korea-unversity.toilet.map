@@ -1,0 +1,21 @@
+{
+  "name": "seoul-toilet-map",
+  "version": "1.0.0",
+  "description": "Seoul Public Toilet Map - Korea University Assignment",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "electron",
+    "leaflet",
+    "seoul",
+    "toilet",
+    "map"
+  ],
+  "author": "Korea University Student",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.0.0"
+  }
+}

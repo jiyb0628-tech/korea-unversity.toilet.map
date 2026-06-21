@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>서울시 공중화장실 안심 지도 - KU Special</title>
+  
+  <!-- Google Fonts: Outfit and Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+  <div class="app-container">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="header-logo">
+        <div class="logo-icon-wrapper">
+          <i data-lucide="map-pin" class="logo-icon"></i>
+        </div>
+        <div class="logo-text">
+          <h1>안심화장실 지도</h1>
+          <span class="sub-logo">SEOUL TOILET MAP <span class="ku-tag">KU CAMPUS SPECIAL</span></span>
+        </div>
+      </div>
+      
+      <div class="header-actions">
+        <button id="btn-ku-focus" class="btn btn-crimson" title="고려대학교 안암캠퍼스로 이동합니다.">
+          <i data-lucide="graduation-cap"></i>
+          <span>고대캠퍼스 포커스</span>
+        </button>
+        <button id="btn-stats" class="btn btn-glass" title="화장실 분석 통계를 봅니다.">
+          <i data-lucide="bar-chart-3"></i>
+          <span>통계 대시보드</span>
+        </button>
+        <button id="btn-add-toilet-manual" class="btn btn-outline" title="새로운 화장실을 지도에 등록합니다.">
+          <i data-lucide="plus-circle"></i>
+          <span>새 화장실 등록</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN BODY -->
+    <main class="app-main">
+      <!-- SIDEBAR: Search, Filters & Toilet List -->
+      <aside class="app-sidebar" id="sidebar">
+        <!-- Search Bar -->
+        <div class="search-section">
+          <div class="search-box-wrapper">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="search-input" placeholder="화장실 이름 또는 주소를 입력하세요..." autocomplete="off">
+            <button id="search-clear" class="btn-icon hidden" title="검색어 지우기">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+          <!-- Autocomplete results -->
+          <div id="search-results" class="search-autocomplete-dropdown hidden"></div>
+        </div>
+
+        <!-- Filter Toggle & Panel -->
+        <div class="filter-section">
+          <div class="filter-header" id="filter-header">
+            <h3>상세 필터링</h3>
+            <span class="filter-count" id="active-filter-count">0</span>
+            <i data-lucide="chevron-down" class="chevron-icon"></i>
+          </div>
+          
+          <div class="filter-body" id="filter-body">
+            <div class="filter-options-grid">
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="filter-24h" class="filter-checkbox">
+                <span class="custom-checkbox"></span>
+                <i data-lucide="clock"></i>
+                <span>24시간 개방</span>
+              </label>
+              
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="filter-disabled" class="filter-checkbox">
+                <span class="custom-checkbox"></span>
+                <i data-lucide="accessibility"></i>
+                <span>장애인 화장실</span>
+              </label>
+              
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="filter-diaper" class="filter-checkbox">
+                <span class="custom-checkbox"></span>
+                <i data-lucide="baby"></i>
+                <span>기저귀 교환대</span>
+              </label>
+              
+              <label class="filter-checkbox-label">
+                <input type="checkbox" id="filter-emergency" class="filter-checkbox">
+                <span class="custom-checkbox"></span>
+                <i data-lucide="shield-alert"></i>
+                <span>안심 비상벨</span>
+              </label>
+            </div>
+            
+            <div class="filter-rating-row">
+              <label for="filter-rating-select">최소 평점:</label>
+              <select id="filter-rating-select" class="select-input">
+                <option value="0">모든 평점</option>
+                <option value="3">별 3.0 이상</option>
+                <option value="4">별 4.0 이상</option>
+                <option value="4.5">별 4.5 이상</option>
+              </select>
+            </div>
+
+            <div class="filter-category-row">
+              <span class="filter-label">표시 범위:</span>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="filter-category" value="all" checked>
+                  <span class="radio-pill">전체</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="filter-category" value="ku">
+                  <span class="radio-pill ku-pill">고려대 부근</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="filter-category" value="seoul">
+                  <span class="radio-pill">서울 일반</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- List Section -->
+        <div class="list-section">
+          <div class="list-meta">
+            <span class="total-found">검색 결과 <strong id="list-count">0</strong>개</span>
+            <button id="btn-reset-filters" class="btn-text hidden">필터 초기화</button>
+          </div>
+          <div class="toilet-scroll-list" id="toilet-list-container">
+            <!-- Toilet items dynamically added here -->
+          </div>
+        </div>
+      </aside>
+
+      <!-- MAP CONTAINER -->
+      <section class="map-view-wrapper">
+        <div id="map"></div>
+        
+        <!-- Quick floating guides/actions on map -->
+        <div class="map-overlay-tips">
+          <i data-lucide="info" class="tip-icon"></i>
+          <span>지도를 더블 클릭하여 새로운 화장실 정보를 직접 제보할 수 있습니다.</span>
+        </div>
+
+        <!-- Floating Zoom to KU Hospital button (KU touch) -->
+        <button id="floating-btn-ku" class="floating-ku-shortcut" title="고려대 안암캠퍼스로 즉시 이동">
+          <span class="logo-mini-crimson">KU</span>
+        </button>
+      </section>
+
+      <!-- SLIDE SIDEBAR: Toilet Detail Panel -->
+      <div class="toilet-detail-panel" id="detail-panel">
+        <button id="detail-close-btn" class="btn-icon detail-close" title="상세 창 닫기">
+          <i data-lucide="chevron-right"></i>
+        </button>
+        
+        <div class="detail-content-scroll" id="detail-content">
+          <!-- Dynamically filled by app.js -->
+        </div>
+      </div>
+    </main>
+
+    <!-- MODAL 1: Statistics Dashboard -->
+    <div class="modal-overlay hidden" id="modal-stats">
+      <div class="modal-card stats-modal">
+        <div class="modal-header">
+          <h2><i data-lucide="pie-chart" class="modal-title-icon"></i>서울시 화장실 분석 통계 대시보드</h2>
+          <button class="btn-icon modal-close" data-modal="modal-stats">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body stats-grid">
+          <!-- Top Row Key Stats cards -->
+          <div class="stats-summary-cards">
+            <div class="stat-mini-card">
+              <span class="stat-label">전체 등록 화장실</span>
+              <span class="stat-val" id="stat-total-count">0</span>
+              <span class="stat-desc">고려대 주변 9개 / 서울시 9개</span>
+            </div>
+            <div class="stat-mini-card">
+              <span class="stat-label">평균 안심도 평점</span>
+              <span class="stat-val" id="stat-avg-rating">0.0</span>
+              <span class="stat-desc">이용자 피드백 기반 평점</span>
+            </div>
+            <div class="stat-mini-card">
+              <span class="stat-label">24시간 상시 개방율</span>
+              <span class="stat-val" id="stat-24h-percent">0%</span>
+              <span class="stat-desc">심야 시간대 이용 가능 개소</span>
+            </div>
+          </div>
+
+          <!-- Charts Grid -->
+          <div class="stats-charts-row">
+            <!-- Chart 1: Donut/Ring accessible facilities -->
+            <div class="stat-chart-box">
+              <h3>안심/편의시설 구비율</h3>
+              <div class="donut-charts-container">
+                <div class="donut-chart-wrapper">
+                  <div class="donut-svg-container" id="chart-disabled-ring">
+                    <!-- Dynamic SVG Circle will go here -->
+                  </div>
+                  <span class="donut-label">장애인 편의시설</span>
+                </div>
+                
+                <div class="donut-chart-wrapper">
+                  <div class="donut-svg-container" id="chart-bell-ring">
+                    <!-- Dynamic SVG Circle will go here -->
+                  </div>
+                  <span class="donut-label">안심 비상벨</span>
+                </div>
+
+                <div class="donut-chart-wrapper">
+                  <div class="donut-svg-container" id="chart-diaper-ring">
+                    <!-- Dynamic SVG Circle will go here -->
+                  </div>
+                  <span class="donut-label">기저귀 교환대</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Chart 2: Distict density bar chart -->
+            <div class="stat-chart-box district-chart-box">
+              <h3>구역별 등록 화장실 수</h3>
+              <div class="custom-bar-chart" id="chart-district-bars">
+                <!-- Bar elements rendered by JS -->
+              </div>
+            </div>
+          </div>
+          
+          <!-- Special KU section in dashboard -->
+          <div class="stats-ku-section">
+            <div class="ku-badge-banner">
+              <i data-lucide="award"></i>
+              <span>고려대학교(KU) 안암캠퍼스 화장실 리포트</span>
+            </div>
+            <div class="ku-stats-subgrid">
+              <p>캠퍼스 내 최고의 위생 화장실은 <strong>고려대 안암병원 로비</strong>(평점 4.9점)이며, <strong>미디어관 1층</strong>(4.7점)과 <strong>하나스퀘어 지하</strong>(4.8점)가 최우수 등급으로 관리되고 있습니다. 학생 안전을 위해 캠퍼스 내 화장실의 <strong>100%</strong>에 비상벨이 완비되어 있습니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Register New Toilet -->
+    <div class="modal-overlay hidden" id="modal-register">
+      <div class="modal-card register-modal">
+        <div class="modal-header">
+          <h2><i data-lucide="map-pin-plus-inside" class="modal-title-icon"></i>신규 안심화장실 정보 제보</h2>
+          <button class="btn-icon modal-close" data-modal="modal-register">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        
+        <form id="register-toilet-form">
+          <div class="modal-body form-grid">
+            <div class="form-group full-width">
+              <label for="reg-name">화장실 이름 <span class="required">*</span></label>
+              <input type="text" id="reg-name" required placeholder="예: 안암역 3번출구 화장실, 하나플라자 화장실 등">
+            </div>
+
+            <div class="form-group half-width">
+              <label for="reg-lat">위도 (Latitude) <span class="required">*</span></label>
+              <input type="number" step="any" id="reg-lat" required readonly>
+            </div>
+            
+            <div class="form-group half-width">
+              <label for="reg-lng">경도 (Longitude) <span class="required">*</span></label>
+              <input type="number" step="any" id="reg-lng" required readonly>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="reg-address">상세 주소 <span class="required">*</span></label>
+              <input type="text" id="reg-address" required placeholder="예: 서울특별시 성북구 인촌로...">
+            </div>
+
+            <div class="form-group half-width">
+              <label for="reg-district">행정구역 (구) <span class="required">*</span></label>
+              <select id="reg-district" required class="select-input">
+                <option value="성북구">성북구</option>
+                <option value="동대문구">동대문구</option>
+                <option value="중구">중구</option>
+                <option value="강남구">강남구</option>
+                <option value="마포구">마포구</option>
+                <option value="용산구">용산구</option>
+                <option value="종로구">종로구</option>
+                <option value="송파구">송파구</option>
+                <option value="영등포구">영등포구</option>
+              </select>
+            </div>
+
+            <div class="form-group half-width">
+              <label for="reg-category">소속 카테고리</label>
+              <select id="reg-category" class="select-input">
+                <option value="ku">고려대학교 안암캠퍼스 부근</option>
+                <option value="seoul">서울시 일반 공중화장실</option>
+              </select>
+            </div>
+
+            <div class="form-group full-width">
+              <label class="section-label">구비 시설 체크</label>
+              <div class="form-checkboxes-grid">
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-opens24h">
+                  <span class="custom-checkbox"></span>
+                  <span>24시간 상시 개방</span>
+                </label>
+
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-disabled">
+                  <span class="custom-checkbox"></span>
+                  <span>장애인 전용 시설</span>
+                </label>
+
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-diaper">
+                  <span class="custom-checkbox"></span>
+                  <span>기저귀 교환대</span>
+                </label>
+
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-emergency">
+                  <span class="custom-checkbox"></span>
+                  <span>안심 비상벨</span>
+                </label>
+
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-toilet-paper">
+                  <span class="custom-checkbox"></span>
+                  <span>화장지 항시 비치</span>
+                </label>
+
+                <label class="form-checkbox-label">
+                  <input type="checkbox" id="reg-bidet">
+                  <span class="custom-checkbox"></span>
+                  <span>비데 설치됨</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group full-width">
+              <label class="section-label">화장실 세부 칸수 설정 (Stalls Count)</label>
+              <div class="form-stalls-flex" style="display: flex; gap: 15px; margin-top: 5px;">
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <label for="reg-stalls-mc" style="font-size: 0.75rem; color: var(--text-secondary);">남성 대변기 칸수</label>
+                  <input type="number" min="0" id="reg-stalls-mc" value="2" class="select-input" style="width: 100%; height: 38px;">
+                </div>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <label for="reg-stalls-mu" style="font-size: 0.75rem; color: var(--text-secondary);">남성 소변기 칸수</label>
+                  <input type="number" min="0" id="reg-stalls-mu" value="3" class="select-input" style="width: 100%; height: 38px;">
+                </div>
+                <div style="flex: 1; display: flex; flex-direction: column; gap: 4px;">
+                  <label for="reg-stalls-fc" style="font-size: 0.75rem; color: var(--text-secondary);">여성 대변기 칸수</label>
+                  <input type="number" min="0" id="reg-stalls-fc" value="3" class="select-input" style="width: 100%; height: 38px;">
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group full-width">
+              <label for="reg-desc">상세 설명 및 안내 사항</label>
+              <textarea id="reg-desc" rows="3" placeholder="화장실 위치 힌트(예: 건물 입구 오른쪽 등) 또는 기타 특징을 적어주세요."></textarea>
+            </div>
+          </div>
+          
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline modal-cancel" data-modal="modal-register">취소</button>
+            <button type="submit" class="btn btn-crimson">화장실 등록하기</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Data and Application Code -->
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
